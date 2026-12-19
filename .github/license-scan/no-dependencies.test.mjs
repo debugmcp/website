@@ -1,8 +1,8 @@
-// Run with: node --test .github/license-scan/
+// Run with: node --test .github/license-scan/no-dependencies.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,14 @@ const sbom = (packages, describes = ROOT.SPDXID) => ({
   sbom: {
     name: 'com.github.debugmcp/website',
     packages,
-    relationships: describes ? [{ spdxElementId: 'SPDXRef-DOCUMENT', relationshipType: 'DESCRIBES', relatedSpdxElement: describes }] : [],
+    // As GitHub writes it: one DESCRIBES row for the repository, and a DEPENDS_ON row from the
+    // repository to every other package.
+    relationships: [
+      ...(describes ? [{ spdxElementId: 'SPDXRef-DOCUMENT', relationshipType: 'DESCRIBES', relatedSpdxElement: describes }] : []),
+      ...packages
+        .filter((entry) => entry !== null && typeof entry === 'object' && entry.SPDXID !== ROOT.SPDXID)
+        .map((entry) => ({ spdxElementId: ROOT.SPDXID, relationshipType: 'DEPENDS_ON', relatedSpdxElement: entry.SPDXID })),
+    ],
   },
 });
 
@@ -36,6 +43,7 @@ function run(content) {
   const file = path.join(dir, 'sbom.json');
   if (content !== undefined) writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
   const result = spawnSync(process.execPath, [script, file], { encoding: 'utf8' });
+  rmSync(dir, { recursive: true, force: true });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
@@ -90,7 +98,36 @@ test('exit 2 when there is no package list', () => {
 });
 
 test('exit 2 when the graph does not say which package is the repository', () => {
-  assert.equal(run(sbom([ROOT], null)).code, 2);
+  const { code, out } = run(sbom([ROOT, action('actions/checkout', 'abc123')], null));
+  assert.equal(code, 2);
+  assert.match(out, /does not say which package is the repository/);
+});
+
+test('a package the repository depends on is not taken for the repository', () => {
+  // Only the DESCRIBES row names the repository; the DEPENDS_ON rows name everything else.
+  const { code, out } = run(sbom([ROOT, npm('left-pad', '1.3.0', 'WTFPL')]));
+  assert.equal(code, 1);
+  assert.match(out, /1 dependencies found/);
+});
+
+test('the declared license is shown when GitHub concluded none', () => {
+  const entry = { ...npm('left-pad', '1.3.0'), licenseDeclared: 'WTFPL' };
+  const { code, out } = run(sbom([ROOT, entry]));
+  assert.equal(code, 1);
+  assert.match(out, /\(WTFPL\)/);
+});
+
+test('says so when there is no license data', () => {
+  const { out } = run(sbom([ROOT, npm('left-pad', '1.3.0')]));
+  assert.match(out, /\(no license data\)/);
+});
+
+test('a name cannot start a new line or a runner command in the annotation', () => {
+  const entry = { SPDXID: 'SPDXRef-x', name: 'evil\n::error::fake%0Aline', versionInfo: '1' };
+  const { code, out } = run(sbom([ROOT, entry]));
+  assert.equal(code, 1);
+  assert.equal(out.split('\n').filter((line) => line.startsWith('::error::')).length, 1);
+  assert.doesNotMatch(out, /%0A/);
 });
 
 test('exit 2 when the package the graph describes is not in the list', () => {
