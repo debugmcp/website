@@ -8,11 +8,12 @@ name: License scan
 #   dependencies the pull request adds or changes, transitive ones included, against the allow
 #   list in .github/dependency-review-config.yml (the list debugmcp/mcp-debugger uses). A
 #   dependency under any other license, or with no detectable license, fails the check, unless
-#   it is a development dependency. This is the job that reads a pull request's own changes.
+#   it is a development dependency or one of the repository's own workspace packages. This is
+#   the job that reads a pull request's own changes.
 # - baseline: GitHub's dependency graph for the default branch must hold nothing but the
 #   repository itself and the GitHub Actions of the workflows
 #   (.github/license-scan/no-dependencies.mjs). The graph covers the manifests and lockfiles of
-#   the ecosystems GitHub supports, as they are on main, and GitHub brings it up to date some
+#   the ecosystems and file formats GitHub supports, as they are on main, and GitHub brings it up to date some
 #   time after a push. So this job is about main: it runs on every push to main, which is how
 #   a change that was pushed without a pull request gets checked, and weekly, which also
 #   covers a graph that was not up to date yet when the push run read it. It runs on pull
