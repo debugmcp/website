@@ -3,15 +3,17 @@
  * The whole-repository half of the license scan (.github/workflows/license-scan.yml).
  *
  * This site is one hand-written page: it has no dependencies, so there is no license to judge.
- * What can be checked is that this stays true. GitHub's dependency graph lists every package
- * that any manifest or lockfile in the repository names. This script passes when that list
- * holds the repository itself and the GitHub Actions the workflows use (build automation, not
+ * What can be checked is that this stays true. GitHub's dependency graph lists the packages
+ * named by the manifests and lockfiles on the default branch, for the package ecosystems and
+ * file formats it supports. This script passes when that list holds the repository itself and the GitHub Actions the workflows use (build automation, not
  * part of the site), and fails for anything else, whatever its license: a first dependency is
  * something a person looks at, and the place to judge licenses across a tree is the baseline
  * scan of debugmcp/mcp-debugger (scripts/license-scan/baseline.mjs), to be brought here then.
  *
- * What this does not see: code pasted into the page by hand, and a script or stylesheet the
- * page loads from another site. Neither is a declared dependency.
+ * What this does not see: a manifest in a format the dependency graph does not read; a pull
+ * request's own changes (the graph is of the default branch; a pull request is read by the
+ * dependency review job); code pasted into the page by hand; and a script or stylesheet the
+ * page loads from another site.
  *
  * Usage: node no-dependencies.mjs <sbom.json>   (the answer of GET /repos/{repo}/dependency-graph/sbom)
  * Exit code: 0 no dependencies, 1 the graph holds one, 2 the graph could not be read (so that a

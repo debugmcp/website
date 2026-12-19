@@ -7,12 +7,16 @@ name: License scan
 # - dependency-review: on a pull request, GitHub's dependency review action checks the
 #   dependencies the pull request adds or changes, transitive ones included, against the allow
 #   list in .github/dependency-review-config.yml (the list debugmcp/mcp-debugger uses). A
-#   runtime dependency under any other license fails the check, and so does one with no
-#   detectable license.
-# - baseline: GitHub's dependency graph for the whole repository must hold nothing but the
+#   dependency under any other license, or with no detectable license, fails the check, unless
+#   it is a development dependency. This is the job that reads a pull request's own changes.
+# - baseline: GitHub's dependency graph for the default branch must hold nothing but the
 #   repository itself and the GitHub Actions of the workflows
-#   (.github/license-scan/no-dependencies.mjs). It runs on every pull request and every push to
-#   main, so a change that is pushed directly is checked as well, and weekly.
+#   (.github/license-scan/no-dependencies.mjs). The graph covers the manifests and lockfiles of
+#   the ecosystems GitHub supports, as they are on main, and GitHub brings it up to date some
+#   time after a push. So this job is about main: it runs on every push to main, which is how
+#   a change that was pushed without a pull request gets checked, and weekly, which also
+#   covers a graph that was not up to date yet when the push run read it. It runs on pull
+#   requests too, where it tests the script and reports the state of main.
 #
 # Both jobs report: a red run is a finding for a person to read. This repository has no branch
 # protection, so neither blocks a merge or a push.
@@ -73,8 +77,8 @@ jobs:
       - name: Fetch GitHub's dependency graph for the repository
         env:
           GH_TOKEN: ${{ github.token }}
-        # Every manifest and lockfile on the default branch. Without it there is nothing to
-        # check, so the step fails.
+        # The packages GitHub found in the manifests and lockfiles on the default branch.
+        # Without it there is nothing to check, so the step fails.
         run: |
           for attempt in 1 2 3; do
             if gh api "repos/${{ github.repository }}/dependency-graph/sbom" > "$RUNNER_TEMP/sbom.json"; then exit 0; fi
