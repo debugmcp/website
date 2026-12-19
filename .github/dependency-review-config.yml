@@ -1,0 +1,39 @@
+# License policy for dependencies. Read by GitHub's dependency review action on pull requests
+# (.github/workflows/license-scan.yml), which checks the dependencies a pull request adds or
+# changes.
+#
+# This site has no dependencies today. The list is the same one debugmcp/mcp-debugger uses, so
+# that a first dependency meets the same rule: the allow list is the permissive licenses, and
+# anything else (copyleft such as GPL/LGPL/MPL, no license, an unknown or unreadable one, a use
+# restriction such as "non-commercial") fails the check on the pull request that adds it as a
+# runtime dependency, until a person has looked at it.
+#
+# To accept a dependency deliberately, a person adds its package URL under
+# allow-dependencies-licenses with a comment saying why: `pkg:npm/name@1.2.3`, with `%40` for
+# the `@` of a scope. The action matches the name only, whatever the version.
+license-check: true
+# Vulnerabilities are Dependabot's alerts; this file is about licenses.
+vulnerability-check: false
+fail-on-scopes:
+  - runtime
+  - unknown
+comment-summary-in-pr: never
+allow-licenses:
+  - MIT
+  - MIT-0
+  - ISC
+  - BSD-2-Clause
+  - BSD-2-Clause-Views
+  - BSD-3-Clause
+  - Apache-2.0
+  - 0BSD
+  - CC0-1.0
+  - Unlicense
+  - BlueOak-1.0.0
+  - Python-2.0
+  - PSF-2.0
+  - Zlib
+  - Unicode-3.0
+  - Unicode-DFS-2016
+  - CC-BY-3.0
+  - CC-BY-4.0

@@ -1,0 +1,92 @@
+name: License scan
+
+# Which licenses the site's dependencies carry. The site is one hand-written page and has no
+# dependencies, so the scan is two checks that it stays that way, or that a first dependency
+# is looked at:
+#
+# - dependency-review: on a pull request, GitHub's dependency review action checks the
+#   dependencies the pull request adds or changes, transitive ones included, against the allow
+#   list in .github/dependency-review-config.yml (the list debugmcp/mcp-debugger uses). A
+#   dependency under any other license, or with no detectable license, fails the check, unless
+#   it is a development dependency or one of the repository's own workspace packages. This is
+#   the job that reads a pull request's own changes.
+# - baseline: GitHub's dependency graph for the default branch must hold nothing but the
+#   repository itself and the GitHub Actions of the workflows
+#   (.github/license-scan/no-dependencies.mjs). The graph covers the manifests and lockfiles of
+#   the ecosystems and file formats GitHub supports, as they are on main, and GitHub brings it up to date some
+#   time after a push. So this job is about main: it runs on every push to main, which is how
+#   a change that was pushed without a pull request gets checked, and weekly, which also
+#   covers a graph that was not up to date yet when the push run read it. It runs on pull
+#   requests too, where it tests the script and reports the state of main.
+#
+# Both jobs report: a red run is a finding for a person to read. This repository has no branch
+# protection, so neither blocks a merge or a push.
+#
+# The files live under .github/ because Pages publishes the repository root and leaves that
+# directory out.
+
+on:
+  pull_request:
+    branches: [ main ]
+    # `edited` as well: a pull request retargeted to main is an edit.
+    types: [ opened, synchronize, reopened, edited ]
+  push:
+    branches: [ main ]
+  schedule:
+    # Monday 19:00 UTC.
+    - cron: '0 19 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: license-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: Dependency review (licenses of changed dependencies)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Review the licenses of added and changed dependencies
+        id: review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # v5.0.1
+        with:
+          config-file: './.github/dependency-review-config.yml'
+      - name: Fail on a dependency with no detectable license
+        # The action fails for a license outside the allow list and for one it cannot parse; a
+        # dependency with no license at all it only lists. No license is not a permission.
+        # The script is the one debugmcp/mcp-debugger uses, where its tests are; its header
+        # says what it passes over.
+        if: always() && steps.review.outputs.invalid-license-changes != ''
+        env:
+          INVALID: ${{ steps.review.outputs.invalid-license-changes }}
+        run: node .github/license-scan/unlicensed-changes.mjs
+
+  baseline:
+    name: Baseline (the site has no dependencies)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Test the check
+        run: node --test .github/license-scan/no-dependencies.test.mjs
+      - name: Fetch GitHub's dependency graph for the repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The packages GitHub found in the manifests and lockfiles on the default branch.
+        # Without it there is nothing to check, so the step fails.
+        run: |
+          for attempt in 1 2 3; do
+            if gh api "repos/${{ github.repository }}/dependency-graph/sbom" > "$RUNNER_TEMP/sbom.json"; then exit 0; fi
+            rm -f "$RUNNER_TEMP/sbom.json"
+            sleep 20
+          done
+          echo "::error::GitHub's dependency graph could not be fetched; the license scan cannot be done without it."
+          exit 1
+      - name: Check that the repository has no dependencies
+        run: node .github/license-scan/no-dependencies.mjs "$RUNNER_TEMP/sbom.json"
