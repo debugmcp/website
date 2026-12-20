@@ -15,14 +15,18 @@ name: License scan
 #   repository itself and the GitHub Actions of the workflows
 #   (.github/license-scan/no-dependencies.mjs). The graph covers the manifests and lockfiles of
 #   the ecosystems and file formats GitHub supports, as they are on main, and GitHub brings it up to date some
-#   time after a push. So this job is about main: it runs on every push to main, which is how
-#   a change that was pushed without a pull request gets checked, and weekly, which also
-#   covers a graph that was not up to date yet when the push run read it (which is the usual
-#   case for the push that brings the change). It runs on pull requests to main too, where it
-#   tests the script and reports the state of main.
+#   time after a push. So this job is about main: it runs on every push to main, which is
+#   what a merged pull request is, and weekly, which also covers a graph that was not up to
+#   date yet when the push run read it (which is the usual case for the push that brings the
+#   change). It runs on pull requests to main too, where it tests the script and reports the
+#   state of main.
 #
-# Both jobs report: a red run is a finding for a person to read. This repository has no branch
-# protection, so neither blocks a merge or a push.
+# The dependency-review job blocks. Branch protection on main (a repository setting, not a
+# file here) takes changes only through a pull request and requires this job to have passed
+# on a branch that is up to date with main before the pull request can be merged;
+# administrators are held to it as well. The baseline job reports: a red run is a finding for
+# a person to read. It is not a required check, because it reads the state of main, and a pull
+# request that repairs main has to be able to merge.
 #
 # The files live under .github/ because Pages publishes the repository root and leaves that
 # directory out.
